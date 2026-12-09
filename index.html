@@ -2,135 +2,145 @@
 <html lang="bn">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Star Video AI</title>
     <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="app-shell">
-        <!-- টপ বার: ২টা মূল অপশন (চ্যাট ও সেটিংস) -->
-        <header class="top-bar">
-            <div class="brand">
-                <span class="logo-dot">✦</span>
-                <span>Star Video AI</span>
+    <div class="phone-frame">
+        <!-- টপ হেডার -->
+        <header class="top-header">
+            <button type="button" id="quickIdeaBtn" class="menu-icon-btn" title="দ্রুত আইডিয়া">☰</button>
+            <div class="brand-badge">✦</div>
+            <div class="header-titles">
+                <div class="brand-name">STAR VIDEO AI</div>
+                <div class="brand-sub">5s – 30m Video Studio • Free GPU + Edge TTS</div>
             </div>
-
-            <nav class="mode-switch">
-                <button id="navChatBtn" class="nav-btn active">💬 চ্যাট</button>
-                <button id="navSettingsBtn" class="nav-btn">
-                    ⚙️ সেটিংস <span id="gpuMiniBadge" class="mini-badge">0 GPU</span>
-                </button>
-            </nav>
+            <span id="topGpuTag" class="gpu-chip">0 GPU</span>
         </header>
 
-        <!-- অপশন ১: চ্যাট (মেসেজ করার জায়গা) -->
-        <main id="chatView" class="view active">
-            <div id="chatMessages" class="chat-messages">
-                <div class="msg ai-msg">
-                    <div class="avatar">✦</div>
-                    <div class="bubble">
-                        নমস্কার! আমি <strong>Star Video AI</strong>।<br><br>
-                        যেভাবে কথা বলতে পারেন:
-                        <ul>
-                            <li><i>"গরুর খামার নিয়ে ভিডিও বানাতে চাই"</i> — আমি ৩টা আইডিয়া দেবো।</li>
-                            <li>আইডিয়া বেছে আপনার গল্প বললে আমি ৬০টা দৃশ্যের স্ক্রিপ্ট বানাবো।</li>
-                            <li>বলুন <i>"৫ মিনিটের ভিডিও বানাও"</i> — ফ্রি GPU দিয়ে ভিডিও রেডি করে দেবো।</li>
-                        </ul>
-                        <span class="hint">প্রথমে উপরে <strong>সেটিংস</strong> থেকে Gemini API Key আর ফ্রি GPU যুক্ত করে নিন।</span>
+        <!-- ট্যাব ১: চ্যাট -->
+        <main id="tabChat" class="tab-view active">
+            <div id="messagesList" class="messages-list">
+                <div class="msg-row ai">
+                    <div class="msg-bubble">
+                        স্বাগতম! আমি <strong>Star Video AI</strong>।<br>
+                        যেকোনো বিষয় নিয়ে কথা বলুন—আমি আইডিয়া দেবো, স্ক্রিপ্ট বানাবো আর ফ্রি GPU দিয়ে <strong>5s থেকে 30m</strong> পর্যন্ত ভিডিও তৈরি করে দেবো।<br><br>
+                        <span class="muted-text">উপরে বা সেটিংস থেকে API Key আর GPU যুক্ত করে নিচে মেসেজ লিখুন।</span>
                     </div>
                 </div>
             </div>
 
-            <!-- লাইভ ভিডিও প্রোগ্রেস ও ডাউনলোড কার্ড (কাজ চললে চ্যাটের ওপরে দেখাবে) -->
-            <div id="liveVideoBar" class="video-status-banner hidden">
-                <div id="progressBox">
-                    <div class="progress-top">
-                        <span id="progressCountText">০/৬০টা ভিডিও হইছে...</span>
-                        <span id="progressEtaText">হিসাব হচ্ছে...</span>
+            <!-- লাইভ প্রোগ্রেস / ডাউনলোড বার -->
+            <div id="videoBanner" class="video-banner hidden">
+                <div id="liveProgressBox">
+                    <div class="progress-meta">
+                        <span id="liveCountText">0/60টা ভিডিও হইছে...</span>
+                        <span id="liveEtaText">হিসাব হচ্ছে...</span>
                     </div>
-                    <div class="bar-track">
-                        <div id="progressBarFill" class="bar-fill"></div>
+                    <div class="progress-track">
+                        <div id="liveBarFill" class="progress-fill"></div>
                     </div>
-                    <div id="progressSubText" class="sub-text">কাজ শুরু হচ্ছে...</div>
+                    <div id="liveSubText" class="progress-sub">Queue থেকে কাজ চলছে...</div>
                 </div>
 
-                <div id="readyDownloadBox" class="ready-box hidden">
-                    <span>🎉 আপনার ভিডিও তৈরি হয়ে গেছে!</span>
-                    <div class="ready-actions">
-                        <button id="previewToggleBtn" class="ghost-btn">▶ দেখুন</button>
-                        <a id="downloadVideoLink" href="#" download="Star_Video_AI.mp4" class="dl-btn">⬇️ ডাউনলোড করো</a>
+                <div id="liveReadyBox" class="ready-wrap hidden">
+                    <span>🎉 ভিডিও তৈরি সম্পন্ন!</span>
+                    <div class="ready-btns">
+                        <button type="button" id="togglePreviewBtn" class="mini-btn">▶ দেখুন</button>
+                        <a id="downloadFinalBtn" href="#" download="Star_Video_AI.mp4" class="dl-pill">⬇️ ডাউনলোড করো</a>
                     </div>
-                    <video id="chatVideoPlayer" controls class="chat-video hidden"></video>
+                    <video id="resultVideo" controls class="result-video hidden"></video>
                 </div>
             </div>
 
-            <!-- মেসেজ পাঠানোর বক্স -->
-            <form id="chatForm" class="chat-input-area">
-                <textarea id="chatInput" rows="1" placeholder="এখানে মেসেজ লিখুন... (যেমন: গরুর খামার নিয়ে ভিডিও বানাতে চাই)"></textarea>
-                <button id="sendBtn" type="submit" class="send-btn">পাঠান ➤</button>
+            <!-- নিচের মেসেজ বক্স (দ্বিতীয় ছবির মতো) -->
+            <form id="messageForm" class="composer-wrap">
+                <div class="composer-box">
+                    <button type="button" id="ideaShortcutBtn" class="icon-circle" title="আইডিয়া নিন">+</button>
+                    <button type="button" id="scriptShortcutBtn" class="icon-circle" title="স্ক্রিপ্ট বানান">🎬</button>
+                    <textarea id="messageInput" rows="1" placeholder="যেকোনো বিষয় বা গল্প লেখো..."></textarea>
+                    <button type="submit" id="sendMsgBtn" class="send-circle" title="পাঠান">➤</button>
+                </div>
             </form>
         </main>
 
-        <!-- অপশন ২: সেটিংস (API Key + GPU + ভয়েস/মিউজিক) -->
-        <section id="settingsView" class="view">
-            <div class="settings-container">
-                <div class="settings-card">
+        <!-- ট্যাব ২: সেটিংস (API + GPU + Voice + 5s..30m Duration) -->
+        <section id="tabSettings" class="tab-view">
+            <div class="settings-scroll">
+                <div class="card-dark">
                     <h3>🔑 Gemini API Key</h3>
-                    <p class="desc">আইডিয়া ও স্ক্রিপ্ট বানানোর জন্য আপনার ফ্রি Gemini API Key দিন।</p>
-                    <input type="password" id="apiKeyInput" placeholder="AIzaSy... এখানে API Key বসান">
-                    <button id="saveApiBtn" class="action-btn">API Key সেভ করুন</button>
-                    <span id="apiSaveMsg" class="saved-note"></span>
+                    <p>আপনার ফ্রি Gemini API Key এখানে বসান।</p>
+                    <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
+                    <button type="button" id="saveKeyBtn" class="gold-btn">API Key সেভ করুন</button>
+                    <span id="keyStatus" class="status-ok"></span>
                 </div>
 
-                <div class="settings-card">
-                    <div class="card-head-row">
-                        <h3>⚡ ফ্রি GPU ম্যানেজার</h3>
-                        <span id="gpuCountBadge" class="gpu-pill">০ টি GPU যুক্ত আছে</span>
+                <div class="card-dark">
+                    <div class="row-between">
+                        <h3>⚡ ফ্রি GPU কানেকশন</h3>
+                        <span id="settingsGpuCount" class="gpu-pill">0 টি GPU চালু</span>
                     </div>
-                    <p class="desc">
-                        শুরুতে ১টা ফ্রি GPU (Google Colab / Kaggle) যুক্ত করুন। পরে একইভাবে আরও Gmail/GPU যোগ করলে একসাথে দ্রুত ভিডিও বানানো যাবে।
-                    </p>
-                    <button id="toggleGpuGuideBtn" class="secondary-action">+ GPU যোগ করার নিয়ম দেখুন</button>
-
-                    <div id="gpuGuideBox" class="gpu-guide hidden">
-                        <ol>
-                            <li>Google Colab বা Kaggle-এ Gmail দিয়ে লগইন করে <strong>GPU</strong> অন করুন।</li>
-                            <li><code>worker.py</code> কোডে নিচের সার্ভার URL বসিয়ে রান করুন:</li>
-                        </ol>
-                        <div class="code-box" id="workerServerUrl">লোড হচ্ছে...</div>
+                    <p>শুরুতে ১টা GPU (Colab / Kaggle) যুক্ত করুন, পরে চাইলে আরও GPU যোগ করতে পারবেন।</p>
+                    <button type="button" id="gpuHelpBtn" class="outline-btn">+ GPU যোগ করার লিংক ও নিয়ম</button>
+                    <div id="gpuHelpBox" class="help-box hidden">
+                        <p>Colab / Kaggle-এ GPU অন করে <code>worker.py</code>-এ নিচের সার্ভার লিংক বসান:</p>
+                        <div id="serverEndpointText" class="endpoint-code">...</div>
                     </div>
                 </div>
 
-                <div class="settings-card">
-                    <h3>🎙️ ভয়েস, মিউজিক ও দৈর্ঘ্য</h3>
-                    <div class="field">
-                        <label>কণ্ঠস্বর (ভয়েস):</label>
-                        <select id="voiceSelect">
-                            <option value="bn-BD-PradeepNeural">ছেলের ভয়েস (১০০% ভলিউম)</option>
-                            <option value="bn-BD-NabanitaNeural">মেয়ের ভয়েস (১০০% ভলিউম)</option>
-                        </select>
-                    </div>
+                <div class="card-dark">
+                    <h3>🎚️ ভিডিও দৈর্ঘ্য, ভয়েস ও মিউজিক</h3>
 
-                    <div class="field">
-                        <label>ব্যাকগ্রাউন্ড মিউজিক:</label>
-                        <select id="musicSelect">
-                            <option value="village_flute">গ্রামের মিউজিক (১৫% ভলিউম)</option>
-                            <option value="motivational">অনুপ্রেরণামূলক মিউজিক (১৫% ভলিউম)</option>
-                            <option value="none">মিউজিক ছাড়া</option>
-                        </select>
-                    </div>
+                    <label class="field-label">ভিডিওর দৈর্ঘ্য (প্রতি সিন ৫ সেকেন্ড):</label>
+                    <select id="durationSelect">
+                        <option value="1">5s (১টা ক্লিপ)</option>
+                        <option value="2">10s (২টা ক্লিপ)</option>
+                        <option value="3">15s (৩টা ক্লিপ)</option>
+                        <option value="4">20s (৪টা ক্লিপ)</option>
+                        <option value="5">25s (৫টা ক্লিপ)</option>
+                        <option value="6">30s (৬টা ক্লিপ)</option>
+                        <option value="7">35s (৭টা ক্লিপ)</option>
+                        <option value="8">40s (৮টা ক্লিপ)</option>
+                        <option value="9">45s (৯টা ক্লিপ)</option>
+                        <option value="10">50s (১০টা ক্লিপ)</option>
+                        <option value="11">55s (১১টা ক্লিপ)</option>
+                        <option value="12">1m (১২টা ক্লিপ)</option>
+                        <option value="36">3m (৩৬টা ক্লিপ)</option>
+                        <option value="60" selected>5m (৬০টা ক্লিপ)</option>
+                        <option value="120">10m (১২০টা ক্লিপ)</option>
+                        <option value="240">20m (২৪০টা ক্লিপ)</option>
+                        <option value="360">30m (৩৬০টা ক্লিপ)</option>
+                    </select>
 
-                    <div class="field">
-                        <label>ভিডিওর দৈর্ঘ্য (প্রতি সিন ৫ সেকেন্ড):</label>
-                        <select id="sceneCountSelect">
-                            <option value="60">৫ মিনিট (৬০টা ভিডিও ক্লিপ)</option>
-                            <option value="12">১ মিনিট (১২টা ভিডিও ক্লিপ - দ্রুত টেস্ট)</option>
-                        </select>
-                    </div>
+                    <label class="field-label">ভয়েস (ছেলে / মেয়ে - ১০০% ভলিউম):</label>
+                    <select id="voiceSelect">
+                        <option value="bn-BD-PradeepNeural">ছেলের ভয়েস (প্রদীপ)</option>
+                        <option value="bn-BD-NabanitaNeural">মেয়ের ভয়েস (নবনীতা)</option>
+                    </select>
+
+                    <label class="field-label">মিউজিক (১৫% ভলিউম):</label>
+                    <select id="musicSelect">
+                        <option value="village_flute">গ্রামের মিউজিক (১৫%)</option>
+                        <option value="motivational">অনুপ্রেরণামূলক মিউজিক (১৫%)</option>
+                        <option value="none">মিউজিক ছাড়া</option>
+                    </select>
                 </div>
             </div>
         </section>
+
+        <!-- বটম নেভিগেশন বার (দ্বিতীয় ছবির মতো) -->
+        <nav class="bottom-nav">
+            <button type="button" id="bottomChatBtn" class="bottom-btn active">
+                <span class="b-icon">✦</span>
+                <span>Video Chat</span>
+            </button>
+            <button type="button" id="bottomSettingsBtn" class="bottom-btn">
+                <span class="b-icon">⚙</span>
+                <span>Settings</span>
+            </button>
+        </nav>
     </div>
 
     <script src="gemini.js"></script>
