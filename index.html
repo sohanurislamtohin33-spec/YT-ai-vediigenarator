@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Star Video AI - ফ্রি AI ভিডিও মেকার</title>
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header>
+        <h1>⭐ Star Video AI</h1>
+        <p>কোনো টাকা বা দামি কম্পিউটার ছাড়াই ৫ মিনিটের ইউটিউব ভিডিও বানান</p>
+    </header>
+
+    <main class="container">
+        <!-- সেটআপ ও API Key -->
+        <section class="card">
+            <h2>১. সেটিংস ও ফ্রি GPU কানেকশন</h2>
+            <div class="input-group">
+                <label>আপনার Gemini API Key দিন:</label>
+                <input type="password" id="apiKeyInput" placeholder="AIzaSy...">
+            </div>
+            
+            <div class="gpu-status-box">
+                <div>
+                    <strong>যুক্ত থাকা ফ্রি GPU:</strong> 
+                    <span id="gpuCount" class="badge">০ টি চালু আছে</span>
+                </div>
+                <button id="addGpuBtn" class="btn secondary-btn">+ GPU যোগ করো</button>
+            </div>
+            <div id="gpuGuide" class="guide-box hidden">
+                <p><strong>কিভাবে ফ্রি GPU যোগ করবেন?</strong></p>
+                <ol>
+                    <li>Google Colab বা Kaggle-এ আপনার Gmail দিয়ে লগইন করুন।</li>
+                    <li>সেখানে <code>worker.py</code> কোডটি পেস্ট করে Run করুন।</li>
+                    <li>নিচের সার্ভার লিংকটি ওয়ার্কার কোডে বসান: <code id="serverUrlDisplay"></code></li>
+                </ol>
+            </div>
+        </section>
+
+        <!-- ধাপ ১: আইডিয়া -->
+        <section class="card">
+            <h2>২. ভিডিওর আইডিয়া নিন</h2>
+            <div class="input-group">
+                <label>আপনি কি নিয়ে ভিডিও বানাতে চান?</label>
+                <input type="text" id="topicInput" placeholder="যেমন: গরুর খামার নিয়ে ভিডিও বানাতে চাই">
+            </div>
+            <button id="getIdeaBtn" class="btn primary-btn">💡 আইডিয়া দাও</button>
+            <div id="ideasContainer" class="ideas-list"></div>
+        </section>
+
+        <!-- ধাপ ২: গল্প ও স্ক্রিপ্ট -->
+        <section class="card">
+            <h2>৩. গল্প লিখুন ও স্ক্রিপ্ট বানান</h2>
+            <div class="input-group">
+                <label>আপনার গল্প বা মূল কথা লিখুন:</label>
+                <textarea id="storyInput" rows="4" placeholder="আইডিয়া বাছুন অথবা আপনার নিজের গল্প এখানে লিখুন..."></textarea>
+            </div>
+            <div class="row">
+                <div class="input-group half">
+                    <label>ভিডিওর দৈর্ঘ্য:</label>
+                    <select id="durationSelect">
+                        <option value="60">৫ মিনিট (৬০টি দৃশ্য)</option>
+                        <option value="12">১ মিনিট (১২টি দৃশ্য - টেস্টের জন্য)</option>
+                    </select>
+                </div>
+                <div class="input-group half">
+                    <label>ভয়েস বাছুন (ছেলে/মেয়ে):</label>
+                    <select id="voiceSelect">
+                        <option value="bn-BD-PradeepNeural">ছেলের কণ্ঠ (প্রদীপ - বাংলাদেশ)</option>
+                        <option value="bn-BD-NabanitaNeural">মেয়ের কণ্ঠ (নবনীতা - বাংলাদেশ)</option>
+                    </select>
+                </div>
+            </div>
+            <button id="generateScriptBtn" class="btn primary-btn">📝 গল্প লেখো (স্ক্রিপ্ট তৈরি)</button>
+            <div id="scriptPreview" class="script-box hidden"></div>
+        </section>
+
+        <!-- ধাপ ৩-৬: ভিডিও তৈরি ও ডাউনলোড -->
+        <section class="card">
+            <h2>৪. ভিডিও তৈরি ও ডাউনলোড</h2>
+            <div class="input-group">
+                <label>ব্যাকগ্রাউন্ড মিউজিক পছন্দ করুন:</label>
+                <select id="musicSelect">
+                    <option value="village_flute">গ্রামের শান্ত বাঁশির সুর (১৫% ভলিউম)</option>
+                    <option value="motivational">অনুপ্রেরণামূলক মিউজিক (১৫% ভলিউম)</option>
+                    <option value="none">মিউজিক ছাড়া</option>
+                </select>
+            </div>
+
+            <button id="createVideoBtn" class="btn success-btn" disabled>🎬 ভিডিও বানাও</button>
+
+            <!-- প্রোগ্রেস বার -->
+            <div id="progressSection" class="progress-area hidden">
+                <div class="progress-header">
+                    <span id="progressText">০/৬০টা ভিডিও হইছে... অপেক্ষা করুন</span>
+                    <span id="timeRemaining">সময় হিসাব হচ্ছে...</span>
+                </div>
+                <div class="progress-bar-bg">
+                    <div id="progressBarFill" class="progress-bar-fill"></div>
+                </div>
+                <p id="statusDetail" class="status-subtext">সার্ভারে কাজ পাঠানো হচ্ছে...</p>
+            </div>
+
+            <!-- ডাউনলোড বাটন -->
+            <div id="downloadSection" class="download-area hidden">
+                <h3>🎉 আপনার ভিডিও একদম তৈরি!</h3>
+                <video id="finalVideoPlayer" controls class="video-player"></video>
+                <a id="downloadBtn" href="#" download="Star_Video_AI.mp4" class="btn download-btn">⬇️ ডাউনলোড করো</a>
+            </div>
+        </section>
+    </main>
+
+    <script src="gemini.js"></script>
+    <script src="voice.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
