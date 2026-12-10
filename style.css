@@ -1,13 +1,14 @@
 :root {
-    --bg-main: #0f0f11;
-    --bg-card: #18181b;
-    --bg-elevated: #222226;
-    --accent: #eab308;
-    --accent-text: #111111;
-    --text-main: #f4f4f5;
-    --text-muted: #a1a1aa;
-    --border: #27272a;
-    --green: #22c55e;
+    --bg: #0b0d12;
+    --surface: #131720;
+    --surface-2: #1b2130;
+    --border: #262e40;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-dark: #0284c7;
+    --gold: #facc15;
+    --success: #22c55e;
 }
 
 * {
@@ -19,124 +20,159 @@
 
 html, body {
     height: 100%;
-    background: var(--bg-main);
-    color: var(--text-main);
+    background: var(--bg);
+    color: var(--text);
     overflow: hidden;
 }
 
-.phone-frame {
+.studio-shell {
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    max-width: 820px;
+    max-width: 880px;
     margin: 0 auto;
-    background: var(--bg-main);
+    background: var(--bg);
 }
 
 /* হেডার */
-.top-header {
+.studio-header {
     display: flex;
+    justify-content: space-between;
     align-items: center;
-    gap: 10px;
     padding: 10px 14px;
-    background: var(--bg-card);
+    background: var(--surface);
     border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
 
-.menu-icon-btn {
-    width: 34px;
-    height: 34px;
-    border-radius: 8px;
-    border: 1px solid var(--border);
-    background: var(--bg-elevated);
-    color: var(--text-main);
-    font-size: 16px;
-    cursor: pointer;
+.brand-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
 }
 
-.brand-badge {
+.brand-mark {
     width: 36px;
     height: 36px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--accent-text);
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #6366f1);
+    color: #fff;
     display: flex;
     align-items: center;
     justify-content: center;
+    font-weight: 700;
     font-size: 18px;
+}
+
+.brand-title {
+    font-size: 16px;
     font-weight: 700;
-    flex-shrink: 0;
 }
 
-.header-titles {
-    flex: 1;
-    min-width: 0;
-}
-
-.brand-name {
-    font-size: 15px;
-    font-weight: 700;
-    color: var(--accent);
-    letter-spacing: 0.4px;
-}
-
-.brand-sub {
+.brand-caption {
     font-size: 11px;
-    color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    color: var(--muted);
 }
 
-.gpu-chip {
-    background: rgba(34, 197, 94, 0.15);
-    color: var(--green);
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.gpu-indicator {
+    background: rgba(34, 197, 94, 0.14);
+    color: var(--success);
     border: 1px solid rgba(34, 197, 94, 0.35);
-    font-size: 12px;
-    font-weight: 700;
     padding: 3px 9px;
     border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.icon-ghost {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    cursor: pointer;
+    font-size: 14px;
+}
+
+/* হোম সুইচার (২টি মূল অপশন) */
+.home-switcher {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 8px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
     flex-shrink: 0;
 }
 
-/* ট্যাব ভিউ */
-.tab-view {
+.home-tab {
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--muted);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.15s;
+}
+
+.home-tab.active {
+    background: rgba(56, 189, 248, 0.14);
+    color: var(--accent);
+    border-color: rgba(56, 189, 248, 0.45);
+}
+
+/* প্যানেল */
+.home-panel {
     display: none;
     flex: 1;
     min-height: 0;
     flex-direction: column;
 }
 
-.tab-view.active {
+.home-panel.active {
     display: flex;
 }
 
-/* চ্যাট মেসেজ লিস্ট */
-.messages-list {
+/* চ্যাট স্ক্রল এরিয়া */
+.chat-scroll-area {
     flex: 1;
     overflow-y: auto;
     padding: 14px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
 }
 
-.msg-row {
+.chat-stream {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.bubble-row {
     display: flex;
     width: 100%;
 }
 
-.msg-row.ai {
+.bubble-row.ai {
     justify-content: flex-start;
 }
 
-.msg-row.user {
+.bubble-row.user {
     justify-content: flex-end;
 }
 
-.msg-bubble {
-    max-width: 86%;
+.bubble-box {
+    max-width: 88%;
     padding: 11px 14px;
     border-radius: 14px;
     font-size: 15px;
@@ -144,196 +180,237 @@ html, body {
     word-break: break-word;
 }
 
-.msg-row.ai .msg-bubble {
-    background: var(--bg-card);
-    color: var(--text-main);
+.bubble-row.ai .bubble-box {
+    background: var(--surface);
     border: 1px solid var(--border);
+    color: var(--text);
 }
 
-.msg-row.user .msg-bubble {
-    background: var(--accent);
-    color: var(--accent-text);
-    font-weight: 600;
+.bubble-row.user .bubble-box {
+    background: var(--accent-dark);
+    color: #fff;
+    font-weight: 500;
 }
 
-.muted-text {
-    color: var(--text-muted);
+.plan-summary-box {
+    margin-top: 8px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
     font-size: 13px;
 }
 
-.idea-list {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    margin-top: 10px;
-}
-
-.idea-btn {
-    text-align: left;
-    background: var(--bg-elevated);
-    color: var(--text-main);
-    border: 1px solid #3f3f46;
-    padding: 9px 12px;
-    border-radius: 10px;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.idea-btn:hover {
-    border-color: var(--accent);
-}
-
-.make-video-inline-btn {
-    margin-top: 10px;
-    background: var(--green);
-    color: #09130c;
+.run-plan-btn {
+    margin-top: 9px;
+    background: var(--success);
+    color: #06130a;
     border: none;
-    padding: 8px 14px;
+    padding: 8px 13px;
     border-radius: 8px;
     font-weight: 700;
-    font-size: 14px;
+    font-size: 13px;
     cursor: pointer;
 }
 
-/* প্রোগ্রেস ও ডাউনলোড ব্যানার */
-.video-banner {
-    background: var(--bg-card);
-    border-top: 1px solid var(--border);
-    padding: 10px 14px;
-    flex-shrink: 0;
+/* লাইভ প্রসেস ও কোয়ালিটি চেক কার্ড */
+.pipeline-card {
+    background: var(--surface);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 12px;
+    padding: 12px;
 }
 
-.progress-meta {
+.pipeline-top {
     display: flex;
     justify-content: space-between;
-    font-size: 14px;
+    font-size: 13px;
     font-weight: 700;
+    color: var(--accent);
     margin-bottom: 6px;
 }
 
-.progress-track {
+.meter-bg {
     height: 8px;
-    background: var(--bg-elevated);
+    background: var(--surface-2);
     border-radius: 999px;
     overflow: hidden;
 }
 
-.progress-fill {
+.meter-fill {
     height: 100%;
     width: 0%;
-    background: var(--accent);
+    background: linear-gradient(90deg, var(--accent), var(--success));
     transition: width 0.3s ease;
 }
 
-.progress-sub {
+.pipeline-detail {
     font-size: 12px;
-    color: var(--text-muted);
-    margin-top: 4px;
+    color: var(--muted);
+    margin-top: 6px;
 }
 
-.ready-wrap {
+/* চ্যাট এর নিচে সংরক্ষিত ভিডিওসমূহ */
+.saved-videos-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 12px;
+}
+
+.section-heading-row {
     display: flex;
-    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.section-heading-row h3 {
+    font-size: 15px;
+}
+
+.count-pill {
+    background: var(--surface-2);
+    color: var(--gold);
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
     font-weight: 700;
-    font-size: 14px;
 }
 
-.ready-btns {
-    display: flex;
-    gap: 8px;
+.saved-videos-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 10px;
 }
 
-.mini-btn, .dl-pill {
-    padding: 6px 12px;
-    border-radius: 8px;
+.empty-videos-note {
     font-size: 13px;
+    color: var(--muted);
+}
+
+.video-item-card {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.video-item-card video {
+    width: 100%;
+    border-radius: 8px;
+    background: #000;
+    max-height: 150px;
+}
+
+.video-item-title {
+    font-size: 13px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.video-item-meta {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.video-item-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.save-dl-btn, .del-vid-btn {
+    flex: 1;
+    text-align: center;
+    padding: 6px 8px;
+    border-radius: 7px;
+    font-size: 12px;
     font-weight: 700;
     text-decoration: none;
     border: none;
     cursor: pointer;
 }
 
-.mini-btn {
-    background: var(--bg-elevated);
-    color: var(--text-main);
+.save-dl-btn {
+    background: var(--success);
+    color: #06130a;
 }
 
-.dl-pill {
-    background: var(--green);
-    color: #08120a;
+.del-vid-btn {
+    background: rgba(239, 68, 68, 0.16);
+    color: #fca5a5;
 }
 
-.result-video {
-    width: 100%;
-    max-height: 220px;
-    border-radius: 10px;
-    margin-top: 8px;
-    background: #000;
-}
-
-/* মেসেজ কম্পোজার */
-.composer-wrap {
+/* নিচের কম্পোজার */
+.composer-bar {
     padding: 8px 12px;
-    background: var(--bg-main);
+    background: var(--surface);
     border-top: 1px solid var(--border);
     flex-shrink: 0;
 }
 
-.composer-box {
+.composer-pill {
     display: flex;
     align-items: center;
-    gap: 8px;
-    background: var(--bg-card);
-    border: 1px solid #3f3f46;
-    border-radius: 24px;
-    padding: 6px 8px;
+    gap: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 5px 8px;
 }
 
-.icon-circle {
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    border: none;
-    background: var(--bg-elevated);
-    color: var(--text-main);
-    font-size: 15px;
-    cursor: pointer;
-    flex-shrink: 0;
-}
-
-#messageInput {
-    flex: 1;
-    background: transparent;
-    border: none;
-    color: var(--text-main);
-    font-size: 15px;
-    resize: none;
-    max-height: 96px;
-    padding: 6px 4px;
-}
-
-#messageInput:focus {
-    outline: none;
-}
-
-.send-circle {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    border: none;
-    background: var(--accent);
-    color: var(--accent-text);
-    font-size: 15px;
+.tool-chip {
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    padding: 5px 9px;
+    border-radius: 16px;
+    font-size: 12px;
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
 }
 
-/* সেটিংস */
-.settings-scroll {
+.accent-chip {
+    border-color: rgba(250, 204, 21, 0.45);
+    color: var(--gold);
+}
+
+#chatPromptInput {
+    flex: 1;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-size: 15px;
+    resize: none;
+    max-height: 90px;
+    padding: 5px 4px;
+}
+
+#chatPromptInput:focus {
+    outline: none;
+}
+
+.send-btn-round {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: #08121c;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* সেটিংস প্যানেল */
+.settings-scroll-area {
     flex: 1;
     overflow-y: auto;
     padding: 14px;
@@ -342,137 +419,103 @@ html, body {
     gap: 12px;
 }
 
-.card-dark {
-    background: var(--bg-card);
+.pro-card {
+    background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 14px;
     padding: 14px;
 }
 
-.card-dark h3 {
-    font-size: 16px;
+.pro-card h3 {
+    font-size: 15px;
     color: var(--accent);
     margin-bottom: 4px;
 }
 
-.card-dark p {
+.card-help {
     font-size: 13px;
-    color: var(--text-muted);
+    color: var(--muted);
     margin-bottom: 10px;
 }
 
-.card-dark input, .card-dark select {
+.pro-card input, .pro-card select {
     width: 100%;
     padding: 10px 12px;
     border-radius: 10px;
-    border: 1px solid #3f3f46;
-    background: var(--bg-elevated);
-    color: var(--text-main);
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
     font-size: 14px;
     margin-bottom: 10px;
 }
 
-.field-label {
+.pro-label {
     display: block;
-    font-size: 13px;
-    color: var(--text-muted);
+    font-size: 12px;
+    color: var(--muted);
     margin-bottom: 4px;
 }
 
-.gold-btn {
+.btn-row {
+    display: flex;
+    gap: 8px;
+}
+
+.pro-primary-btn {
     background: var(--accent);
-    color: var(--accent-text);
+    color: #07121b;
     border: none;
     padding: 9px 14px;
     border-radius: 9px;
     font-weight: 700;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-.outline-btn {
-    background: var(--bg-elevated);
-    color: var(--text-main);
-    border: 1px solid #3f3f46;
-    padding: 8px 12px;
-    border-radius: 9px;
     font-size: 13px;
-    font-weight: 600;
     cursor: pointer;
 }
 
-.row-between {
+.pro-secondary-btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 9px 12px;
+    border-radius: 9px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.card-title-line {
     display: flex;
     justify-content: space-between;
     align-items: center;
 }
 
-.gpu-pill {
-    background: rgba(34, 197, 94, 0.15);
-    color: var(--green);
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 12px;
-    font-weight: 700;
-}
-
-.help-box {
+.instruction-box {
     margin-top: 10px;
-    background: var(--bg-main);
+    background: var(--bg);
     border: 1px solid var(--border);
-    padding: 10px;
     border-radius: 9px;
+    padding: 10px;
     font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
-.endpoint-code {
-    margin-top: 6px;
-    background: var(--bg-elevated);
-    padding: 7px 9px;
+.url-box {
+    background: var(--surface-2);
+    padding: 6px 8px;
     border-radius: 6px;
     font-family: monospace;
     font-size: 12px;
+    color: var(--gold);
     word-break: break-all;
-    color: var(--accent);
 }
 
-.status-ok {
-    margin-left: 8px;
-    color: var(--green);
+.feedback-line {
+    margin-top: 8px;
     font-size: 13px;
-    font-weight: 700;
-}
-
-/* বটম নেভিগেশন */
-.bottom-nav {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    background: var(--bg-card);
-    border-top: 1px solid var(--border);
-    flex-shrink: 0;
-}
-
-.bottom-btn {
-    background: transparent;
-    border: none;
-    color: var(--text-muted);
-    padding: 8px 6px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 2px;
-    font-size: 12px;
+    color: var(--success);
     font-weight: 600;
-    cursor: pointer;
-}
-
-.bottom-btn.active {
-    color: var(--accent);
-    background: rgba(234, 179, 8, 0.08);
-}
-
-.b-icon {
-    font-size: 16px;
 }
 
 .hidden {
