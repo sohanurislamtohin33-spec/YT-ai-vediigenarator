@@ -1,180 +1,129 @@
+%%writefile worker.py
 import os
-import subprocess
 import time
-import uuid
-import gc
+import subprocess
 import requests
+import asyncio
+import edge_tts
 import torch
 from diffusers import WanPipeline
 from diffusers.utils import export_to_video
 
-# আপনার Vercel ওয়েবসাইটের লিংক বসান
 SERVER_URL = "https://yt-vedioai.vercel.app"
-WORKER_ID = f"gpu_{uuid.uuid4().hex[:6]}"
-AUTO_STOP_AFTER_JOB = True
+WORKER_ID = "colab_t4_worker_1"
+MODEL_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
 
-print(f"⚡ Star Video AI GPU Worker চালু | ID: {WORKER_ID}")
+os.makedirs("work_dir", exist_ok=True)
 pipe = None
 
-def load_wan():
+
+def load_wan_model():
     global pipe
     if pipe is not None:
         return pipe
-    print("⏳ Wan 2.1 (1.3B) মডেল লোড হচ্ছে...")
-    pipe = WanPipeline.from_pretrained("Wan-AI/Wan2.1-T2V-1.3B-Diffusers", torch_dtype=torch.bfloat16)
-    pipe.to("cuda")
-    pipe.enable_model_cpu_offload()
-    print("✅ Wan 2.1 মডেল প্রস্তুত!")
+    print("Wan 2.1 মডেল লোড হচ্ছে...")
+    dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+    pipe = WanPipeline.from_pretrained(MODEL_ID, torch_dtype=dtype)
+    if torch.cuda.is_available():
+        pipe.to("cuda")
+    print("Wan 2.1 মডেল রেডি!")
     return pipe
 
-def stop_runtime():
-    global pipe
-    print("🛑 সব কাজ শেষ! GPU মেমোরি খালি করে রানটাইম বন্ধ করা হচ্ছে...")
-    try:
-        pipe = None
-        gc.collect()
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    except Exception:
-        pass
-    try:
-        from google.colab import runtime
-        runtime.unassign()
-        return
-    except Exception:
-        pass
-    os._exit(0)
 
-def make_scene_clip(model, prompt, voice_text, voice_id, out_path):
-    frames = model(
+async def generate_voice(text, out_path, voice="bn-BD-NabanitaNeural"):
+    if not text or not text.strip():
+        return False
+    communicate = edge_tts.Communicate(text.strip(), voice)
+    await communicate.save(out_path)
+    return os.path.exists(out_path) and os.path.getsize(out_path) > 0
+
+
+def generate_clip(prompt, out_mp4, num_frames=41, fps=8):
+    model = load_wan_model()
+    result = model(
         prompt=prompt,
-        negative_prompt="blurry, low quality, distorted, watermark, text, ugly",
-        height=480,
-        width=832,
-        num_frames=81,
-        guidance_scale=5.0,
-        num_inference_steps=25
-    ).frames[0]
-
-    raw_vid = out_path + "_raw.mp4"
-    export_to_video(frames, raw_vid, fps=16)
-
-    mp3_path = out_path + "_voice.mp3"
-    clean_text = (voice_text or "নতুন দৃশ্য").replace('"', "").replace("\n", " ")
-
-    try:
-        subprocess.run(
-            ["edge-tts", "--voice", voice_id or "bn-BD-PradeepNeural", "--text", clean_text, "--write-media", mp3_path],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
-        subprocess.run(
-            ["ffmpeg", "-y", "-i", raw_vid, "-i", mp3_path, "-c:v", "copy", "-c:a", "aac", "-filter:a", "volume=1.0", "-t", "5", out_path],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
-        )
-    except Exception:
-        os.replace(raw_vid, out_path)
-
-    for p in [raw_vid, mp3_path]:
-        if os.path.exists(p):
-            os.remove(p)
-
-def merge_job_scenes(job_id, total_scenes, audio_cfg):
-    os.makedirs(f"merge_{job_id}", exist_ok=True)
-    list_file = f"merge_{job_id}/list.txt"
-    lines = []
-
-    for s_num in range(1, total_scenes + 1):
-        clip_file = f"scene_{job_id}_{s_num}.mp4"
-        if os.path.exists(clip_file):
-            lines.append(f"file '{os.path.abspath(clip_file)}'")
-
-    if not lines:
-        return None
-
-    with open(list_file, "w", encoding="utf-8") as f:
-        f.write("\n".join(lines))
-
-    merged_file = f"merge_{job_id}/final.mp4"
-    subprocess.run(
-        ["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", list_file, "-c", "copy", merged_file],
-        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        num_frames=num_frames,
+        guidance_scale=5.0
     )
+    frames = result.frames[0]
+    export_to_video(frames, out_mp4, fps=fps)
+    return os.path.exists(out_mp4)
 
-    music_name = (audio_cfg or {}).get("bg_music", "none")
-    music_file = f"assets/{music_name}.mp3"
-    if music_name != "none" and os.path.exists(music_file):
-        mixed_file = f"merge_{job_id}/final_mixed.mp4"
-        subprocess.run(
-            [
-                "ffmpeg", "-y", "-i", merged_file, "-stream_loop", "-1", "-i", music_file,
-                "-filter_complex", "[0:a]volume=1.0[a1];[1:a]volume=0.15[a2];[a1][a2]amix=inputs=2:duration=first:dropout_transition=2[aout]",
-                "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", mixed_file
-            ],
-            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+
+def add_audio_to_clip(video_path, audio_path, out_path):
+    cmd = [
+        "ffmpeg", "-y",
+        "-i", video_path,
+        "-i", audio_path,
+        "-c:v", "copy",
+        "-c:a", "aac",
+        "-shortest",
+        out_path
+    ]
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=True)
+
+
+def process_task(task):
+    job_id = task["job_id"]
+    scene_num = task["scene_number"]
+    prompt = task.get("visual_prompt") or task.get("title") or "cinematic scene"
+    voice_text = task.get("voice_text") or ""
+
+    job_dir = os.path.join("work_dir", job_id)
+    os.makedirs(job_dir, exist_ok=True)
+
+    raw_clip = os.path.join(job_dir, f"raw_{scene_num}.mp4")
+    final_clip = os.path.join(job_dir, f"scene_{scene_num}.mp4")
+    voice_mp3 = os.path.join(job_dir, f"voice_{scene_num}.mp3")
+
+    print(f"[{job_id}] Scene {scene_num} তৈরি হচ্ছে...")
+    generate_clip(prompt, raw_clip)
+
+    upload_target = raw_clip
+    if voice_text.strip():
+        has_voice = asyncio.run(generate_voice(voice_text, voice_mp3))
+        if has_voice:
+            add_audio_to_clip(raw_clip, voice_mp3, final_clip)
+            upload_target = final_clip
+
+    with open(upload_target, "rb") as f:
+        r = requests.post(
+            f"{SERVER_URL}/api/upload-clip",
+            data={"job_id": job_id, "scene_number": scene_num, "worker_id": WORKER_ID},
+            files={"video": (f"scene_{scene_num}.mp4", f, "video/mp4")},
+            timeout=120
         )
-        return mixed_file
+    print(f"[{job_id}] Scene {scene_num} আপলোড স্ট্যাটাস:", r.status_code, r.text)
 
-    return merged_file
 
 def main():
-    done_jobs = 0
-    idle_ticks = 0
-    local_job_scenes = {}
-
+    print(f"Star Video AI GPU Worker ({WORKER_ID}) চালু হয়েছে...")
     while True:
         try:
-            r = requests.get(f"{SERVER_URL}/api/get-task", params={"worker_id": WORKER_ID}, timeout=20)
-            data = r.json()
+            res = requests.get(
+                f"{SERVER_URL}/api/get-task",
+                params={"worker_id": WORKER_ID},
+                timeout=20
+            )
+            if res.status_code == 200:
+                try:
+                    data = res.json()
+                except ValueError:
+                    print("JSON নয়, রেসপন্স:", res.text[:120])
+                    time.sleep(5)
+                    continue
 
-            if data.get("has_task"):
-                idle_ticks = 0
-                model = load_wan()
-
-                job_id = data["job_id"]
-                scene_num = int(data["scene_number"])
-                total_scenes = int(data.get("total_scenes") or 1)
-                prompt = data["visual_prompt"]
-                voice_text = data.get("voice_text", "")
-                audio_cfg = data.get("audio_config") or {}
-                voice_id = audio_cfg.get("voice_id", "bn-BD-PradeepNeural")
-
-                clip_path = f"scene_{job_id}_{scene_num}.mp4"
-                print(f"🎬 [{WORKER_ID}] Job {job_id} | Scene {scene_num}/{total_scenes} তৈরি হচ্ছে...")
-                make_scene_clip(model, prompt, voice_text, voice_id, clip_path)
-
-                with open(clip_path, "rb") as f:
-                    requests.post(
-                        f"{SERVER_URL}/api/upload-clip",
-                        data={"job_id": job_id, "scene_number": scene_num, "worker_id": WORKER_ID},
-                        files={"video": f},
-                        timeout=90
-                    )
-
-                local_job_scenes.setdefault(job_id, set()).add(scene_num)
-
-                # এই ওয়ার্কার সব সিন শেষ করলে মার্জ করে আপলোড করবে
-                if len(local_job_scenes[job_id]) >= total_scenes:
-                    final_mp4 = merge_job_scenes(job_id, total_scenes, audio_cfg)
-                    if final_mp4 and os.path.exists(final_mp4):
-                        with open(final_mp4, "rb") as vf:
-                            requests.post(
-                                f"{SERVER_URL}/api/complete-job",
-                                data={"job_id": job_id, "worker_id": WORKER_ID},
-                                files={"final_video": vf},
-                                timeout=120
-                            )
-                    done_jobs += 1
-                    print(f"🎉 Job {job_id} সম্পূর্ণ হয়েছে!")
+                if data.get("has_task"):
+                    process_task(data)
+                else:
+                    time.sleep(5)
             else:
-                if AUTO_STOP_AFTER_JOB and done_jobs > 0 and idle_ticks >= 3:
-                    stop_runtime()
-                    break
-                idle_ticks += 1
-                time.sleep(10)
-
+                print("সার্ভার স্ট্যাটাস:", res.status_code, res.text[:100])
+                time.sleep(5)
         except Exception as e:
-            print(f"⚠️ এরর: {e} — ১০ সেকেন্ড পর আবার চেষ্টা...")
-            time.sleep(10)
+            print("এরর:", e)
+            time.sleep(5)
+
 
 if __name__ == "__main__":
     main()
