@@ -3,135 +3,270 @@ const cors = require('cors');
 const multer = require('multer');
 const fs = require('fs');
 const path = require('path');
-const { exec } = require('child_process');
-const util = require('util');
-const execPromise = util.promisify(exec);
+const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.static(__dirname));
-app.use('/outputs', express.static(path.join(__dirname, 'outputs')));
 
-// প্রয়োজনীয় ফোল্ডার তৈরি
-['uploads', 'outputs', 'temp', 'assets'].forEach(dir => {
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir);
-});
+const TMP_DIR = '/tmp';
+const upload = multer({ dest: path.join(TMP_DIR, 'uploads') });
 
-const upload = multer({ dest: 'uploads/' });
+const SUPABASE_URL = process.env.SUPABASE_URL || '';
+const SUPABASE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+const BUCKET_NAME = 'videos';
 
-// মেমোরি ভিত্তিক Queue ও GPU ট্র্যাকার (Supabase/Firebase ছাড়াই দ্রুত কাজ করবে)
-let jobs = {}; 
-let activeWorkers = {}; // workerId -> lastSeenTimestamp
+const supabase = (SUPABASE_URL && SUPABASE_KEY)
+    ? createClient(SUPABASE_URL, SUPABASE_KEY)
+    : null;
 
-// সক্রিয় GPU ট্র্যাকিং ক্লিনআপ (৩০ সেকেন্ড সাড়া না দিলে অফলাইন)
+const memoryJobs = {};
+const activeWorkers = {};
+
 function getActiveGpuCount() {
     const now = Date.now();
     let count = 0;
-    for (const [id, lastSeen] of Object.entries(activeWorkers)) {
-        if (now - lastSeen < 30000) count++;
+    for (const [id, ts] of Object.entries(activeWorkers)) {
+        if (now - ts < 35000) count++;
         else delete activeWorkers[id];
     }
     return count;
 }
 
-// GPU স্ট্যাটাস API
+async function persistJob(job) {
+    memoryJobs[job.job_id] = job;
+    if (!supabase) return;
+
+    const row = {
+        job_id: job.job_id,
+        title: job.title || 'Star Video',
+        duration_sec: job.duration_sec || (job.total_scenes * 5),
+        state: job.state,
+        audio_config: job.audio_config || {},
+        tasks: job.tasks || [],
+        total_scenes: job.total_scenes || 0,
+        completed_scenes: job.completed_scenes || 0,
+        video_url: job.video_url || null,
+        updated_at: new Date().toISOString()
+    };
+
+    const { error } = await supabase
+        .from('video_jobs')
+        .upsert(row, { onConflict: 'job_id' });
+
+    if (error) console.error('Supabase upsert error:', error.message);
+}
+
+async function fetchJob(jobId) {
+    if (supabase) {
+        const { data, error } = await supabase
+            .from('video_jobs')
+            .select('*')
+            .eq('job_id', jobId)
+            .single();
+
+        if (!error && data) {
+            memoryJobs[jobId] = data;
+            return data;
+        }
+    }
+    return memoryJobs[jobId] || null;
+}
+
+async function fetchAllJobs() {
+    if (supabase) {
+        const { data, error } = await supabase
+            .from('video_jobs')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (!error && Array.isArray(data)) return data;
+    }
+    return Object.values(memoryJobs);
+}
+
+app.get('/api/health', (req, res) => {
+    res.json({
+        ok: true,
+        platform: 'vercel',
+        supabase_connected: Boolean(supabase),
+        active_gpus: getActiveGpuCount()
+    });
+});
+
 app.get('/api/gpu-status', (req, res) => {
     res.json({ active_gpus: getActiveGpuCount() });
 });
 
-// ধাপ ৩: নতুন ভিডিও জব তৈরি ও ৬০টি কাজে ভাগ করা
-app.post('/api/create-job', (req, res) => {
-    const { scenes, audioConfig } = req.body;
-    const jobId = 'job_' + Date.now();
+app.post('/api/create-job', async (req, res) => {
+    try {
+        const { title, durationSeconds, scenes, audioConfig } = req.body || {};
+        const jobId = 'job_' + Date.now();
+        const safeScenes = Array.isArray(scenes) ? scenes : [];
 
-    jobs[jobId] = {
-        id: jobId,
-        state: 'processing_videos', // processing_videos -> merging -> completed
-        audioConfig,
-        total_scenes: scenes.length,
-        completed_scenes: 0,
-        tasks: scenes.map(s => ({
-            scene_number: s.scene_number,
-            visual_prompt: s.visual_prompt,
-            voice_text: s.voice_text,
-            sfx: s.sfx,
-            status: 'pending', // pending -> assigned -> done
-            assigned_to: null,
-            assigned_at: null,
-            video_path: null
-        })),
-        video_url: null
-    };
+        const job = {
+            job_id: jobId,
+            title: title || 'Star Video',
+            duration_sec: durationSeconds || (safeScenes.length * 5),
+            state: 'processing_videos',
+            audio_config: audioConfig || {},
+            total_scenes: safeScenes.length,
+            completed_scenes: 0,
+            tasks: safeScenes.map((s) => ({
+                scene_number: s.scene_number,
+                visual_prompt: s.visual_prompt,
+                voice_text: s.voice_text || '',
+                sfx: s.sfx || 'none',
+                status: 'pending',
+                assigned_to: null,
+                assigned_at: null,
+                clip_path: null
+            })),
+            video_url: null
+        };
 
-    res.json({ jobId, message: 'Queue তৈরি হয়েছে' });
+        await persistJob(job);
+        res.json({ jobId, message: 'Job created' });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-// ধাপ ৪: GPU Worker-কে পেন্ডিং কাজ দেওয়া (Parallel Processing)
-app.get('/api/get-task', (req, res) => {
-    const workerId = req.query.worker_id || 'unknown_gpu';
-    activeWorkers[workerId] = Date.now(); // GPU অনলাইন মার্ক করা
+app.get('/api/get-task', async (req, res) => {
+    try {
+        const workerId = req.query.worker_id || 'gpu_worker';
+        activeWorkers[workerId] = Date.now();
+        const now = Date.now();
 
-    const now = Date.now();
+        const jobs = await fetchAllJobs();
 
-    for (const job of Object.values(jobs)) {
-        if (job.state !== 'processing_videos') continue;
+        for (const job of jobs) {
+            if (job.state !== 'processing_videos') continue;
 
-        // যদি কোনো GPU ৩ মিনিটের বেশি সময় ধরে কাজ আটকে রাখে, তা আবার pending করা
-        job.tasks.forEach(t => {
-            if (t.status === 'assigned' && (now - t.assigned_at > 180000)) {
-                t.status = 'pending';
-            }
-        });
+            let updated = false;
+            const tasks = Array.isArray(job.tasks) ? job.tasks : [];
 
-        const nextTask = job.tasks.find(t => t.status === 'pending');
-        if (nextTask) {
-            nextTask.status = 'assigned';
-            nextTask.assigned_to = workerId;
-            nextTask.assigned_at = now;
-
-            return res.json({
-                has_task: true,
-                job_id: job.id,
-                scene_number: nextTask.scene_number,
-                visual_prompt: nextTask.visual_prompt
+            tasks.forEach((t) => {
+                if (t.status === 'assigned' && t.assigned_at && (now - t.assigned_at > 180000)) {
+                    t.status = 'pending';
+                    updated = true;
+                }
             });
-        }
-    }
 
-    res.json({ has_task: false });
+            const nextTask = tasks.find((t) => t.status === 'pending');
+            if (nextTask) {
+                nextTask.status = 'assigned';
+                nextTask.assigned_to = workerId;
+                nextTask.assigned_at = now;
+                job.tasks = tasks;
+                await persistJob(job);
+
+                return res.json({
+                    has_task: true,
+                    job_id: job.job_id,
+                    title: job.title,
+                    scene_number: nextTask.scene_number,
+                    total_scenes: job.total_scenes,
+                    visual_prompt: nextTask.visual_prompt,
+                    voice_text: nextTask.voice_text,
+                    sfx: nextTask.sfx,
+                    audio_config: job.audio_config || {}
+                });
+            }
+
+            if (updated) {
+                job.tasks = tasks;
+                await persistJob(job);
+            }
+        }
+
+        res.json({ has_task: false });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-// GPU Worker থেকে তৈরি হওয়া ৫ সেকেন্ডের ক্লিপ গ্রহণ করা
 app.post('/api/upload-clip', upload.single('video'), async (req, res) => {
-    const { job_id, scene_number, worker_id } = req.body;
-    activeWorkers[worker_id] = Date.now();
+    try {
+        const { job_id, scene_number, worker_id } = req.body;
+        if (worker_id) activeWorkers[worker_id] = Date.now();
 
-    const job = jobs[job_id];
-    if (!job) return res.status(404).json({ error: 'Job not found' });
+        const job = await fetchJob(job_id);
+        if (!job) return res.status(404).json({ error: 'Job not found' });
 
-    const task = job.tasks.find(t => t.scene_number == scene_number);
-    if (task && task.status !== 'done') {
-        const destPath = path.join(__dirname, 'temp', `${job_id}_scene_${scene_number}.mp4`);
-        fs.renameSync(req.file.path, destPath);
-        
-        task.status = 'done';
-        task.video_path = destPath;
-        job.completed_scenes = job.tasks.filter(t => t.status === 'done').length;
-
-        // সব ৬০টি ক্লিপ তৈরি হয়ে গেলে ধাপ ৫ শুরু হবে
-        if (job.completed_scenes === job.total_scenes && job.state === 'processing_videos') {
-            job.state = 'merging';
-            processFinalVideo(job); // ব্যাকগ্রাউন্ডে মার্জিং শুরু
+        let clipStoragePath = null;
+        if (req.file && supabase) {
+            clipStoragePath = `${job_id}/scene_${scene_number}.mp4`;
+            const buf = fs.readFileSync(req.file.path);
+            await supabase.storage
+                .from(BUCKET_NAME)
+                .upload(clipStoragePath, buf, { contentType: 'video/mp4', upsert: true });
         }
-    }
+        if (req.file && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
 
-    res.json({ success: true });
+        const tasks = Array.isArray(job.tasks) ? job.tasks : [];
+        const task = tasks.find((t) => Number(t.scene_number) === Number(scene_number));
+
+        if (task) {
+            task.status = 'done';
+            task.clip_path = clipStoragePath;
+            job.tasks = tasks;
+            job.completed_scenes = tasks.filter((t) => t.status === 'done').length;
+
+            if (job.completed_scenes >= job.total_scenes && job.state === 'processing_videos') {
+                job.state = 'merging';
+            }
+            await persistJob(job);
+        }
+
+        res.json({ success: true, state: job.state });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
 });
 
-// প্রোগ্রেস চেক API
-app.get('/api/job-status/:jobId', (req, res) => {
-    const job = jobs[req.params.jobId];
+// Worker থেকে চূড়ান্ত মার্জড MP4 আপলোড ও জব কমপ্লিট মার্ক করা
+app.post('/api/complete-job', upload.single('final_video'), async (req, res) => {
+    try {
+        const { job_id, worker_id, final_url } = req.body;
+        if (worker_id) activeWorkers[worker_id] = Date.now();
+
+        const job = await fetchJob(job_id);
+        if (!job) return res.status(404).json({ error: 'Job not found' });
+
+        let publicUrl = final_url || job.video_url || null;
+
+        if (req.file && supabase) {
+            const storageKey = `${job_id}/final.mp4`;
+            const buf = fs.readFileSync(req.file.path);
+            const { error } = await supabase.storage
+                .from(BUCKET_NAME)
+                .upload(storageKey, buf, { contentType: 'video/mp4', upsert: true });
+
+            if (!error) {
+                const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(storageKey);
+                publicUrl = data?.publicUrl || publicUrl;
+            }
+        }
+        if (req.file && fs.existsSync(req.file.path)) {
+            fs.unlinkSync(req.file.path);
+        }
+
+        job.state = 'completed';
+        job.video_url = publicUrl;
+        await persistJob(job);
+
+        res.json({ success: true, video_url: publicUrl });
+    } catch (err) {
+        res.status(500).json({ error: err.message });
+    }
+});
+
+app.get('/api/job-status/:jobId', async (req, res) => {
+    const job = await fetchJob(req.params.jobId);
     if (!job) return res.status(404).json({ error: 'Not found' });
 
     res.json({
@@ -143,55 +278,32 @@ app.get('/api/job-status/:jobId', (req, res) => {
     });
 });
 
-// ধাপ ৫: Edge TTS দিয়ে বাংলা ভয়েস + মিউজিক + SFX + FFmpeg দিয়ে জোড়া লাগানো
-async function processFinalVideo(job) {
-    const jobDir = path.join(__dirname, 'temp', job.id);
-    if (!fs.existsSync(jobDir)) fs.mkdirSync(jobDir);
+app.get('/api/completed-jobs', async (req, res) => {
+    const jobs = await fetchAllJobs();
+    const list = jobs
+        .filter((j) => j.state === 'completed' && j.video_url)
+        .map((j) => ({
+            jobId: j.job_id,
+            title: j.title,
+            durationSec: j.duration_sec,
+            video_url: j.video_url
+        }));
+    res.json(list);
+});
 
-    try {
-        const concatListPath = path.join(jobDir, 'concat.txt');
-        let concatFileContent = '';
+app.post('/api/remerge-job/:jobId', async (req, res) => {
+    const job = await fetchJob(req.params.jobId);
+    if (!job) return res.status(404).json({ error: 'Not found' });
 
-        // প্রতিটি Scene এর জন্য আলাদা বাংলা ভয়েস তৈরি ও ৫ সেকেন্ডের ক্লিপের সাথে যুক্ত করা
-        for (const task of job.tasks) {
-            const voicePath = path.join(jobDir, `voice_${task.scene_number}.mp3`);
-            const sceneFinalPath = path.join(jobDir, `final_scene_${task.scene_number}.mp4`);
+    job.state = 'merging';
+    await persistJob(job);
+    res.json({ success: true, state: 'merging' });
+});
 
-            // Edge TTS CLI কমান্ড (ফ্রি বাংলা ভয়েস)
-            const safeText = task.voice_text.replace(/"/g, '');
-            await execPromise(`edge-tts --voice "${job.audioConfig.voice_id}" --text "${safeText}" --write-media "${voicePath}"`);
-
-            // ভিডিও ক্লিপ ও ভয়েস মার্জ করা (ভয়েস ১০০% ভলিউম)
-            // যদি ভয়েস ৫ সেকেন্ডের কম হয়, ভিডিও ৫ সেকেন্ডই থাকবে
-            await execPromise(`ffmpeg -y -i "${task.video_path}" -i "${voicePath}" -c:v copy -c:a aac -filter:a "volume=1.0" -t 5 "${sceneFinalPath}"`);
-
-            concatFileContent += `file '${sceneFinalPath.replace(/\\/g, '/')}'\n`;
-        }
-
-        fs.writeFileSync(concatListPath, concatFileContent);
-
-        const mergedVideoPath = path.join(jobDir, 'merged_raw.mp4');
-        const finalOutputPath = path.join(__dirname, 'outputs', `${job.id}.mp4`);
-
-        // সব ৬০টি ক্লিপ জোড়া লাগানো
-        await execPromise(`ffmpeg -y -f concat -safe 0 -i "${concatListPath}" -c copy "${mergedVideoPath}"`);
-
-        // ব্যাকগ্রাউন্ড মিউজিক (১৫% ভলিউম) মিক্স করা (যদি মিউজিক ফাইল থাকে)
-        const musicFile = path.join(__dirname, 'assets', `${job.audioConfig.bg_music}.mp3`);
-        if (job.audioConfig.bg_music !== 'none' && fs.existsSync(musicFile)) {
-            await execPromise(`ffmpeg -y -i "${mergedVideoPath}" -stream_loop -1 -i "${musicFile}" -filter_complex "[0:a]volume=1.0[a1];[1:a]volume=0.15[a2];[a1][a2]amix=inputs=2:duration=first:dropout_transition=2[aout]" -map 0:v -map "[aout]" -c:v copy -c:a aac "${finalOutputPath}"`);
-        } else {
-            fs.copyFileSync(mergedVideoPath, finalOutputPath);
-        }
-
-        job.video_url = `/outputs/${job.id}.mp4`;
-        job.state = 'completed';
-    } catch (err) {
-        console.error("FFmpeg/TTS Error:", err);
-    }
+// লোকাল বা কাস্টম নোড সার্ভার চালালে পোর্টে লিসেন করবে
+if (require.main === module) {
+    const PORT = process.env.PORT || 3000;
+    app.listen(PORT, () => console.log(`Star Video AI Server running on ${PORT}`));
 }
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`Star Video AI Server running on port ${PORT}`);
-});
+module.exports = app;
